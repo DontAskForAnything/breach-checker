@@ -9,6 +9,13 @@ services:
 
   backend:
     build: ./backend
+    read_only: true               # system plików kontenera tylko do odczytu
+    cap_drop:
+      - ALL                       # odebranie wszystkich uprawnień jądra (capabilities)
+    security_opt:
+      - no-new-privileges:true    # proces nie może zyskać uprawnień (np. przez setuid)
+    tmpfs:
+      - /tmp                      # zapisywalny katalog tymczasowy w pamięci (gunicorn) DODANE
     environment:
       DB_HOST: db
       DB_NAME: ${POSTGRES_DB}
