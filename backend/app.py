@@ -6,13 +6,14 @@ from flask import Flask, jsonify, request
 
 app = Flask(__name__)
 
-def connect():
+def connect(**options):
     # Dane połączenia przychodzą ze zmiennych środowiskowych ustawionych w docker-compose.yml
     return psycopg2.connect(
         host=os.environ["DB_HOST"],
         dbname=os.environ["DB_NAME"],
         user=os.environ["DB_USER"],
         password=os.environ["DB_PASSWORD"],
+        **options,
     )
 
 # Sprawdzenie bazy raz, przy starcie - bez niej usługa nie ma sensu
@@ -47,6 +48,19 @@ def check():
 
 @app.get("/health")
 def health():
+    # Sprawdza to, czego potrzebuje POST /check: połączenie z bazą i odczyt tabeli.
+    # Limity: 2 s na połączenie + 0,5 s na zapytanie < 3 s (timeout healthchecku)
+    conn = None
+    try:
+        conn = connect(connect_timeout=2, options="-c statement_timeout=500")
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM leaked_hashes LIMIT 1")
+    except psycopg2.Error as e:
+        print(f"health: {type(e).__name__}", flush=True)
+        return jsonify({"status": "unavailable"}), 503
+    finally:
+        if conn is not None:
+            conn.close()
     return jsonify({"status": "ok"})
 
 if __name__ == "__main__":
