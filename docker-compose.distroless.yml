@@ -1,0 +1,10 @@
+# Wariant distroless backendu - dokładany ręcznie:
+# docker compose -f docker-compose.yml -f docker-compose.distroless.yml up -d --build
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.distroless
+    healthcheck:
+      # w obrazie distroless interpreter nazywa się python3 (nie ma polecenia python)
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
