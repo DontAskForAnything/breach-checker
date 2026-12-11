@@ -109,5 +109,5 @@ jobs:
         run: |
           for name in breach-checker-backend breach-checker-frontend; do
             IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$name"
-            docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:$GITHUB_SHA"
+            docker buildx imagetools create --prefer-index=false -t "$IMAGE:latest" "$IMAGE:$GITHUB_SHA"
           done
