@@ -19,6 +19,7 @@ services:
     environment:
       REDIS_HOST: redis
       LOG_URL: http://log:5001/log
+      CACHE_KEY: ${CACHE_KEY}
       DB_HOST: db
       DB_NAME: ${POSTGRES_DB}
       DB_USER: breach_app

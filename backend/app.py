@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import os
 import re
 
@@ -8,11 +10,15 @@ from flask import Flask, jsonify, request
 
 app = Flask(__name__)
 
-# Cache wyników: klucz = skrót SHA-1, wartość "1"/"0"; po CACHE_TTL sekundach Redis sam usuwa wpis
+# Cache wyników: klucz = HMAC skrótu SHA-1, wartość "1"/"0"; po CACHE_TTL sekundach Redis sam usuwa wpis
 cache = redis.Redis(host=os.environ["REDIS_HOST"], decode_responses=True,
                     socket_timeout=1, socket_connect_timeout=1)
 CACHE_TTL = 300
 LOG_URL = os.environ["LOG_URL"]
+# Tajny klucz do HMAC zna tylko backend. Pusty klucz nic by nie chronił, więc wtedy nie startujemy
+CACHE_KEY = os.environ["CACHE_KEY"].encode()
+if not CACHE_KEY:
+    raise RuntimeError("brak CACHE_KEY - ustaw go w .env")
 
 def connect(**options):
     # Dane połączenia przychodzą ze zmiennych środowiskowych ustawionych w docker-compose.yml
@@ -41,14 +47,19 @@ def find_in_db(h):
     finally:
         conn.close()
 
+def cache_key(h):
+    # Bez CACHE_KEY nie da się policzyć, jaki klucz w Redisie odpowiada danemu hasłu
+    return hmac.new(CACHE_KEY, h.encode(), hashlib.sha256).hexdigest()
+
 def find_cached(h):
     # Brak Redisa nie może zatrzymać sprawdzania - wtedy pytamy bazę
     try:
-        value = cache.get(h)
+        key = cache_key(h)
+        value = cache.get(key)
         if value is not None:
             return value == "1", "hit"
         found = find_in_db(h)
-        cache.set(h, "1" if found else "0", ex=CACHE_TTL)
+        cache.set(key, "1" if found else "0", ex=CACHE_TTL)
         return found, "miss"
     except redis.RedisError:
         return find_in_db(h), "niedostępny"

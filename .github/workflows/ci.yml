@@ -15,6 +15,7 @@ env:
   POSTGRES_USER: breach
   POSTGRES_PASSWORD: haslo-tylko-dla-ci
   APP_DB_PASSWORD: haslo-aplikacji-tylko-dla-ci
+  CACHE_KEY: klucz-cache-tylko-dla-ci
 
 jobs:
   test:
